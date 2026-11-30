@@ -1,78 +1,62 @@
-"""The ``core`` lines of ``core.output(...)`` with their string values, and the offset between the two clocks."""
+"""The ``core`` lines of ``core.output(...)`` with their values, and the offset between the two clocks."""
+import json
+import re
 from collections import deque
 from dataclasses import dataclass
-from typing import Deque, List, Optional
+from typing import Deque, Iterator, List, Optional, Union
+
+Value = Union[bool, int, float, str]
+
+WORD = re.compile(r'\S+')
+DECODER = json.JSONDecoder(strict=False)  # a control character inside a string does not refuse the value
 
 
 @dataclass
 class CoreLine:
     """A line ``core <values>...`` of ``core.output(...)``, e.g. ``core.output("core.millis motor.position")``."""
-    values: List[str]  # the words after "core", as printed
+    values: List[Value]  # the values after "core", decoded
 
     @property
     def millis(self) -> Optional[int]:
         """The first value if it is an integer, as when the output starts with ``core.millis`` like in RoSys."""
-        try:
-            return int(self.values[0])
-        except (IndexError, ValueError):
-            return None
+        first = self.values[0] if self.values else None
+        return first if isinstance(first, int) and not isinstance(first, bool) else None
 
 
 def parse_core_line(text: str) -> Optional[CoreLine]:
     """Parse a line given without checksum, or return None if it is no ``core`` line.
 
-    A string value ``"..."`` is one value, spaces inside it and all, kept as printed; ``unquote()`` gives its text.
+    Each value is read as JSON, which is how the firmware prints them: ``true`` and ``false`` give a bool,
+    a string ``"..."`` gives a str with its ``\\"`` and ``\\\\`` resolved, spaces inside it and all,
+    and a number gives an int or a float as printed, since a float with precision 0 prints without a decimal point.
+    A word that is no JSON value, e.g. ``nan`` or ``inf``, is a float if Python reads it as one,
+    else the word as printed.
     """
-    words = _split_words(text)
+    words = text.split(maxsplit=1)
     if not words or words[0] != 'core':
         return None
-    return CoreLine(words[1:])
+    return CoreLine(list(_decode_values(words[1] if len(words) > 1 else '')))
 
 
-def _split_words(text: str) -> List[str]:
-    """Split a line at its whitespace, keeping a quoted string ``"..."`` as one word.
-
-    Inside the quotes a backslash escapes the next character, so ``\\"`` does not end the string.
-    """
-    if '"' not in text:
-        return text.split()  # the common line of numbers, at the speed it had before strings were quoted
-    words: List[str] = []
-    word = ''
-    quoted = escaped = False
-    for c in text:
-        if quoted:
-            word += c
-            if escaped:
-                escaped = False
-            elif c == '\\':
-                escaped = True
-            elif c == '"':
-                quoted = False
-        elif c.isspace():
-            if word:
-                words.append(word)
-            word = ''
-        else:
-            word += c
-            quoted = word == '"'
-    if word:
-        words.append(word)
-    return words
-
-
-def unquote(word: str) -> str:
-    """Return the text of a quoted string value with ``\\"`` and ``\\\\`` resolved, or any other word as it is."""
-    if len(word) < 2 or word[0] != '"' or word[-1] != '"':
-        return word
-    text = ''
-    escaped = False
-    for c in word[1:-1]:
-        if escaped or c != '\\':
-            text += c
-            escaped = False
-        else:
-            escaped = True
-    return text
+def _decode_values(text: str) -> Iterator[Value]:
+    pos = 0
+    while (match := WORD.search(text, pos)) is not None:
+        pos = match.start()
+        try:
+            value, end = DECODER.raw_decode(text, pos)
+        except json.JSONDecodeError:
+            value, end = None, -1
+        ends_at_space = end == len(text) or (end > pos and text[end].isspace())
+        if isinstance(value, (bool, int, float, str)) and ends_at_space:
+            yield value
+            pos = end
+            continue
+        word = match.group()  # no JSON value, or one that does not end at a space, e.g. "a"b of a firmware before 0.17
+        try:
+            yield float(word)
+        except ValueError:
+            yield word
+        pos = match.end()
 
 
 class ClockOffset:
