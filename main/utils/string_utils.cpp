@@ -1,4 +1,5 @@
 #include "string_utils.h"
+#include <cstring>
 #include <stdarg.h>
 #include <stdexcept>
 #include <string>
@@ -37,12 +38,16 @@ int csprint_quoted(char *const buffer, const size_t buffer_len, const std::strin
         }
         buffer[pos++] = c;
     };
+    static const char plain[] = "\"\\\n\r\t\b\f", escaped[] = "\"\\nrtbf"; // what the parser resolves in a string literal (ESCAPE_CHAR in parser.h), and JSON as well
     put('"');
     for (const char c : text) {
-        if (c == '"' || c == '\\') {
+        const char *const found = c != '\0' ? std::strchr(plain, c) : nullptr;
+        if (found != nullptr) {
             put('\\');
+            put(escaped[found - plain]);
+        } else {
+            put(c);
         }
-        put(c);
     }
     put('"');
     buffer[pos] = '\0';

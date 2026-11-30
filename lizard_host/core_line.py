@@ -27,7 +27,8 @@ def parse_core_line(text: str) -> Optional[CoreLine]:
     """Parse a line given without checksum, or return None if it is no ``core`` line.
 
     Each value is read as JSON, which is how the firmware prints them: ``true`` and ``false`` give a bool,
-    a string ``"..."`` gives a str with its ``\\"`` and ``\\\\`` resolved, spaces inside it and all,
+    a string ``"..."`` gives a str with its ``\\"``, ``\\\\``, ``\\n``, ``\\r``, ``\\t``, ``\\b`` and ``\\f`` resolved,
+    spaces inside it and all,
     and a number gives an int or a float as printed, since a float with precision 0 prints without a decimal point.
     A word that is no JSON value, e.g. ``nan`` or ``inf``, is a float if Python reads it as one,
     else the word as printed.

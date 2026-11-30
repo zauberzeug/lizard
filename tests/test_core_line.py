@@ -13,8 +13,9 @@ def test_parse_core_line():
 
 
 def test_parse_core_line_with_strings():
-    line = parse_core_line('core 12345 "my \\"robot\\"" "C:\\\\x" "" "tab\there" false')
-    assert line is not None and line.values == [12345, 'my "robot"', 'C:\\x', '', 'tab\there', False]
+    line = parse_core_line('core 12345 "my \\"robot\\"" "C:\\\\x" "" "tab\there" "two\\nlines\\r\\t\\b\\f" false')
+    assert line is not None and line.values == [
+        12345, 'my "robot"', 'C:\\x', '', 'tab\there', 'two\nlines\r\t\b\f', False]
     error = '"startup skipped after 2 failed boots (module \\"b\\" (Output): pin 13 is already used by module \\"a\\")"'
     line = parse_core_line(f'core {error} 1.50')
     assert line is not None and line.values == [
