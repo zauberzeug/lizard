@@ -1,6 +1,6 @@
 from pytest import approx
 
-from lizard_host import ClockOffset, parse_core_line
+from lizard_host import ClockOffset, parse_core_line, unquote
 
 
 def test_parse_core_line():
@@ -8,6 +8,18 @@ def test_parse_core_line():
     assert line is not None and (line.millis, line.values) == (12345, ['12345', '1.500', 'true'])
     assert parse_core_line('core') is not None and parse_core_line('core').millis is None
     assert parse_core_line('bus[1]: core 1') is None
+
+
+def test_parse_core_line_with_strings():
+    line = parse_core_line('core 12345 "my \\"robot\\"" "C:\\\\x" "" true')
+    assert line is not None and line.values == ['12345', '"my \\"robot\\""', '"C:\\\\x"', '""', 'true']
+    assert [unquote(value) for value in line.values] == ['12345', 'my "robot"', 'C:\\x', '', 'true']
+    error = '"startup skipped after 2 failed boots (module \\"b\\" (Output): pin 13 is already used by module \\"a\\")"'
+    line = parse_core_line(f'core {error} 1.50')
+    assert line is not None and line.values == [error, '1.50']
+    assert unquote(error) == ('startup skipped after 2 failed boots '
+                              '(module "b" (Output): pin 13 is already used by module "a")')
+    assert unquote('"unterminated') == '"unterminated'
 
 
 def test_clock_offset():

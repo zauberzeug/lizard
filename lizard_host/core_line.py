@@ -1,4 +1,4 @@
-"""The ``core`` lines of ``core.output(...)`` and the offset between the microcontroller's clock and the host's."""
+"""The ``core`` lines of ``core.output(...)`` with their string values, and the offset between the two clocks."""
 from collections import deque
 from dataclasses import dataclass
 from typing import Deque, List, Optional
@@ -19,11 +19,60 @@ class CoreLine:
 
 
 def parse_core_line(text: str) -> Optional[CoreLine]:
-    """Parse a line given without checksum, or return None if it is no ``core`` line."""
-    words = text.split()
+    """Parse a line given without checksum, or return None if it is no ``core`` line.
+
+    A string value ``"..."`` is one value, spaces inside it and all, kept as printed; ``unquote()`` gives its text.
+    """
+    words = _split_words(text)
     if not words or words[0] != 'core':
         return None
     return CoreLine(words[1:])
+
+
+def _split_words(text: str) -> List[str]:
+    """Split a line at its whitespace, keeping a quoted string ``"..."`` as one word.
+
+    Inside the quotes a backslash escapes the next character, so ``\\"`` does not end the string.
+    """
+    if '"' not in text:
+        return text.split()  # the common line of numbers, at the speed it had before strings were quoted
+    words: List[str] = []
+    word = ''
+    quoted = escaped = False
+    for c in text:
+        if quoted:
+            word += c
+            if escaped:
+                escaped = False
+            elif c == '\\':
+                escaped = True
+            elif c == '"':
+                quoted = False
+        elif c.isspace():
+            if word:
+                words.append(word)
+            word = ''
+        else:
+            word += c
+            quoted = word == '"'
+    if word:
+        words.append(word)
+    return words
+
+
+def unquote(word: str) -> str:
+    """Return the text of a quoted string value with ``\\"`` and ``\\\\`` resolved, or any other word as it is."""
+    if len(word) < 2 or word[0] != '"' or word[-1] != '"':
+        return word
+    text = ''
+    escaped = False
+    for c in word[1:-1]:
+        if escaped or c != '\\':
+            text += c
+            escaped = False
+        else:
+            escaped = True
+    return text
 
 
 class ClockOffset:

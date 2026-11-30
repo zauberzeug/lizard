@@ -5,7 +5,7 @@ e.g. ``lh.TelemetryDecoder()`` or ``lh.Connection(port).write_startup(script)``.
 """
 from .connection import AsyncConnection, Connection
 from .console_line import checksum, format_line, split_checksum
-from .core_line import ClockOffset, CoreLine, parse_core_line
+from .core_line import ClockOffset, CoreLine, parse_core_line, unquote
 from .procedures import (
     CORE,
     Exchange,
@@ -46,4 +46,5 @@ __all__ = [
     'resolve_device',
     'split_checksum',
     'startup_checksum',
+    'unquote',
 ]

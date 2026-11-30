@@ -200,6 +200,8 @@ since they may or may not have the feature.
 **Core lines and clock offset:**
 `lh.parse_core_line(text)` parses a line `core ...` of `core.output(...)`;
 its `millis` is the first value if that is an integer, as with `core.output("core.millis ...")`.
+A string value `"..."` is one value, spaces inside it and all, kept as printed;
+`lh.unquote(value)` gives its text, with `\"` and `\\` resolved as firmware from v0.17.0 on escapes them.
 `lh.ClockOffset` averages the host time minus the microcontroller's time over the last 100 samples and starts anew after a jump of more than 0.1 s:
 
 ```python
