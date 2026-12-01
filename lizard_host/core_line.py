@@ -1,29 +1,63 @@
-"""The ``core`` lines of ``core.output(...)`` and the offset between the microcontroller's clock and the host's."""
+"""The ``core`` lines of ``core.output(...)`` with their values, and the offset between the two clocks."""
+import json
+import re
 from collections import deque
 from dataclasses import dataclass
-from typing import Deque, List, Optional
+from typing import Deque, Iterator, List, Optional, Union
+
+Value = Union[bool, int, float, str]
+
+WORD = re.compile(r'\S+')
+DECODER = json.JSONDecoder(strict=False)  # a control character inside a string does not refuse the value
 
 
 @dataclass
 class CoreLine:
     """A line ``core <values>...`` of ``core.output(...)``, e.g. ``core.output("core.millis motor.position")``."""
-    values: List[str]  # the words after "core", as printed
+    values: List[Value]  # the values after "core", decoded
 
     @property
     def millis(self) -> Optional[int]:
         """The first value if it is an integer, as when the output starts with ``core.millis`` like in RoSys."""
-        try:
-            return int(self.values[0])
-        except (IndexError, ValueError):
-            return None
+        first = self.values[0] if self.values else None
+        return first if isinstance(first, int) and not isinstance(first, bool) else None
 
 
 def parse_core_line(text: str) -> Optional[CoreLine]:
-    """Parse a line given without checksum, or return None if it is no ``core`` line."""
-    words = text.split()
+    """Parse a line given without checksum, or return None if it is no ``core`` line.
+
+    Each value is read as JSON, which is how the firmware prints them: ``true`` and ``false`` give a bool,
+    a string ``"..."`` gives a str with its ``\\"``, ``\\\\``, ``\\n``, ``\\r``, ``\\t``, ``\\b`` and ``\\f`` resolved,
+    spaces inside it and all,
+    and a number gives an int or a float as printed, since a float with precision 0 prints without a decimal point.
+    A word that is no JSON value, e.g. ``nan`` or ``inf``, is a float if Python reads it as one,
+    else the word as printed.
+    """
+    words = text.split(maxsplit=1)
     if not words or words[0] != 'core':
         return None
-    return CoreLine(words[1:])
+    return CoreLine(list(_decode_values(words[1] if len(words) > 1 else '')))
+
+
+def _decode_values(text: str) -> Iterator[Value]:
+    pos = 0
+    while (match := WORD.search(text, pos)) is not None:
+        pos = match.start()
+        try:
+            value, end = DECODER.raw_decode(text, pos)
+        except json.JSONDecodeError:
+            value, end = None, -1
+        ends_at_space = end == len(text) or (end > pos and text[end].isspace())
+        if isinstance(value, (bool, int, float, str)) and ends_at_space:
+            yield value
+            pos = end
+            continue
+        word = match.group()  # no JSON value, or one that does not end at a space, e.g. "a"b of a firmware before 0.17
+        try:
+            yield float(word)
+        except ValueError:
+            yield word
+        pos = match.end()
 
 
 class ClockOffset:

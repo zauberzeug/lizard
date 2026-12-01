@@ -198,8 +198,13 @@ A build between two releases, e.g. `v0.15.1-40-gea96593`, a build with local cha
 since they may or may not have the feature.
 
 **Core lines and clock offset:**
-`lh.parse_core_line(text)` parses a line `core ...` of `core.output(...)`;
-its `millis` is the first value if that is an integer, as with `core.output("core.millis ...")`.
+`lh.parse_core_line(text)` parses a line `core ...` of `core.output(...)` into its `values`,
+each read as JSON, which is how the firmware prints them:
+`true` and `false` give a bool, a string `"..."` gives a str with its `\"`, `\\`, `\n`, `\r`, `\t`, `\b` and `\f` resolved
+(escaped by firmware from v0.17.0 on),
+and a number gives an int or a float as printed, so a float with precision 0 comes as an int.
+A word that is no JSON value, e.g. `nan`, is a float if Python reads it as one, else the word as printed.
+Its `millis` is the first value if that is an integer, as with `core.output("core.millis ...")`.
 `lh.ClockOffset` averages the host time minus the microcontroller's time over the last 100 samples and starts anew after a jump of more than 0.1 s:
 
 ```python
