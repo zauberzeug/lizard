@@ -10707,7 +10707,7 @@ static void fixity_associativity_precedence_lookup(int *fixity_associativity, in
             *fixity_associativity = CONSTRUCT_INFIX_LEFT;
             return;
         case 31:
-            *precedence = -8;
+            *precedence = -9;
             *fixity_associativity = CONSTRUCT_INFIX_LEFT;
             return;
         default: return;

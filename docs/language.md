@@ -22,6 +22,7 @@ button.level
 
 Expressions can be assigned to variables, used in conditions and passed to constructors, method calls or routine calls.
 Plain expression statements print their result to the command line.
+`and` binds tighter than `or`, so `a or b and c` means `a or (b and c)`.
 Expressions can be nested up to 39 levels deep, where every operator and every pair of parentheses adds a level.
 A chain like `a + b + c + ...` can therefore have up to 40 terms.
 Deeper expressions are rejected with "expression is nested too deeply".

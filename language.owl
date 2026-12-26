@@ -88,4 +88,5 @@ expression =
     '!' | 'not' : not
   .operators infix left
     '&&' | 'and' : and
+  .operators infix left
     '||' | 'or' : or
